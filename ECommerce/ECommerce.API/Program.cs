@@ -1,4 +1,5 @@
 using System.Diagnostics;
+using System.Text.Json.Serialization;
 using ECommerce.API;
 using ECommerce.API.Middlewares;
 using ECommerce.API.Options;
@@ -14,7 +15,12 @@ var builder = WebApplication.CreateBuilder(args);
 // Add services to the container.
 // Bir httpRequest'in gerek duyduğu tüm nesneleri burada kofigüre eder ve "çantaya eklersiniz."
 // Yani, teknik olarak HttpContext nesnesinin erişmesi gereken nesneleri burada ekiyorsunuz
-builder.Services.AddControllers();
+builder.Services.AddControllers()
+                .AddJsonOptions(option =>
+                {
+                    option.JsonSerializerOptions.ReferenceHandler = ReferenceHandler.IgnoreCycles;
+                     
+                });
 //appSettings.json içindeki Shop bölümünün değerlerini oku!!!
 builder.Services.Configure<ShopOptions>(builder.Configuration.GetSection(ShopOptions.SectionName));
 builder.Services.AddOpenApi();

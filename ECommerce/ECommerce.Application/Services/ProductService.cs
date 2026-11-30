@@ -25,7 +25,13 @@ public class ProductService(IProductRepository productRepository) : IProductServ
         return product;
     }
 
+    public async Task<IReadOnlyList<ProductSummary>> GetProductSummariesAsync()
+    {
+        return await  productRepository.GetProductSummary();
+    }
 
-
-
+    public async Task<IReadOnlyList<Product>> GetProductsWithCategory(int categoryId)
+    {
+        return await productRepository.GetProductsByCategory(categoryId);
+    }
 }
