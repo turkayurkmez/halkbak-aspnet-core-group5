@@ -25,7 +25,9 @@ builder.Services.AddScoped<NotificationService>();
 builder.Services.AddSingleton<INotificationChannel, SMSNotification>();
 builder.Services.AddSingleton<INotificationChannel, EmailNotification>();
 builder.Services.AddSingleton<INotificationChannel, WhatsAppNotification>();
-builder.Services.AddSingleton<IProductRepository, InMemoryProductRepository>();
+
+
+builder.Services.AddScoped<IProductRepository, EFProductRepository>();
 
 var connectionString = builder.Configuration.GetConnectionString("Default");
 builder.Services.AddDbContext<AppDbContext>(option=>option.UseSqlite(connectionString));
@@ -78,6 +80,11 @@ if (app.Environment.IsDevelopment())
 {
     app.MapOpenApi();
     app.MapScalarApiReference();
+
+    using var scope = app.Services.CreateScope();
+    var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
+
+   await DbSeeder.SeedData(db);
 }
 
 app.Run();

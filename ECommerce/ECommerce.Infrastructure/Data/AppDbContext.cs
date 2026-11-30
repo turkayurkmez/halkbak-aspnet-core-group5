@@ -12,7 +12,11 @@ public class AppDbContext(DbContextOptions<AppDbContext> options) : DbContext(op
     //2. tabloların kuralları ve ilişkileri....
 
     public DbSet<Product> Products => Set<Product>();
+    public DbSet<Category> Categories => Set<Category>();
+    public DbSet<Customer> Customers => Set<Customer>();
 
+    public DbSet<Order> Orders => Set<Order>();
+    public DbSet<OrderItem> OrderItems => Set<OrderItem>();
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
@@ -29,6 +33,7 @@ public class AppDbContext(DbContextOptions<AppDbContext> options) : DbContext(op
                                     .OnDelete(DeleteBehavior.Cascade);
                                     
        //Add-Migration init
+       //modelBuilder.Entity<Product>().HasData
     }
 
   
