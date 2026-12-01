@@ -6,9 +6,9 @@ Bu depo, ASP.NET Core eğitiminde geliştirilen ECommerce API projesini ve SOLID
 
 - [ECommerce.slnx](ECommerce/ECommerce.slnx): Çözüm dosyası.
 - [ECommerce.API](ECommerce/ECommerce.API): ASP.NET Core web uygulaması.
-- [ECommerce.Application](ECommerce/ECommerce.Application): Ürün/sipariş servisleri ve repository sözleşmelerini içeren uygulama katmanı.
-- [ECommerce.Domain](ECommerce/ECommerce.Domain): Ürün varlığını içeren domain katmanı.
-- [ECommerce.Infrastructure](ECommerce/ECommerce.Infrastructure): SQLite/EF Core `DbContext`, migration'lar, başlangıç verisi (`DbSeeder`) ve repository uygulamalarını içeren katman.
+- [ECommerce.Application](ECommerce/ECommerce.Application): Ürün/kategori/sipariş servisleri, istek modelleri, FluentValidation doğrulayıcıları ve repository/Unit of Work sözleşmelerini içeren uygulama katmanı.
+- [ECommerce.Domain](ECommerce/ECommerce.Domain): `IEntity` işaretleyici arayüzünü ve ürün, kategori, müşteri, sipariş varlıklarını içeren domain katmanı.
+- [ECommerce.Infrastructure](ECommerce/ECommerce.Infrastructure): SQLite/EF Core `DbContext`, migration'lar, başlangıç verisi (`DbSeeder`) generic `Repository<T>`, `EFProductRepository` ve `UnitOfWork` uygulamalarını içeren katman.
 - [Demo.SOLID](Demo/Demo.SOLID): SRP, OCP, LSP ve ISP örneklerini içeren konsol uygulaması.
 - [Demo.DILifeTime](Demo/Demo.DILifeTime): Singleton, Scoped ve Transient dependency injection yaşam süreleri için POC.
 - [Program.cs](ECommerce/ECommerce.API/Program.cs): Uygulamanın oluşturulması, HTTP işlem hattı ve `/ping` uç noktası.
@@ -92,6 +92,18 @@ Bu depo, ASP.NET Core eğitiminde geliştirilen ECommerce API projesini ve SOLID
 6. **JSON döngü yönetimi:** `Product` ↔ `Category` gezinme özellikleri döngü oluşturduğundan `ReferenceHandler.IgnoreCycles` ayarlanmıştır; döngüye neden olan referans serileştirmede `null` olarak yazılır.
 7. **SQLite dosyası:** `ecommerce.db` depoya dahildir; `-shm`/`-wal` geçici dosyaları kaldırılmıştır. Veritabanı dosyasını commit etmek eğitim kolaylığı içindir, gerçek projelerde önerilmez.
 
+### 1 Aralık 2026
+
+İncelenen commit'ler: `338a307`–`08071e5`.
+
+1. **Generic repository ve `IEntity`:** `Product`, `Category`, `Customer`, `Order` ve `OrderItem`, `Id` özelliğini tanımlayan `IEntity` işaretleyici arayüzünü uygular. `IRepository<T>` artık `where T : class, IEntity, new()` kısıtı ister. `Repository<T>`, `DbSet<T>` üzerinden `AddAsync`, `GetByIdAsync` (`FindAsync`), `IsExistsAsync`, `ListAsync` (`AsNoTracking`), `Update` ve `Remove` işlemlerini tüm varlıklar için tek yerde uygular.
+2. **`EFProductRepository`:** `Repository<Product>` sınıfından türetilir ve yalnızca ürüne özel sorguları (`GetProductsByCategory`, `GetProductsByPrice`, `GetProductSummary`, `GetProductsWithCategory`) içerir. Daha önce `NotImplementedException` fırlatan `AddAsync`, `Update` ve `Remove` artık çalışır. Dikkat: ürün listesi artık genel `ListAsync` ile gelir ve `Include(Category)` yapılmaz; kategori bilgisi yalnızca `GetProductsWithCategory` ile yüklenir. `GetByIdAsync` de `AsNoTracking` yerine `FindAsync` kullanır.
+3. **Unit of Work:** `IUnitOfWork` (`Products`, `Categories`, `Customers`, `SaveChangesAsync`) repository'leri tek `AppDbContext` örneği üzerinde toplar. `UnitOfWork.SaveChangesAsync`, `db.SaveChangesAsync()` çağırır ve `DbUpdateException` hatasını `InvalidOperationException` içine sarar; `Dispose`, `DbContext`'i serbest bırakır. Repository özellikleri sonucu alana atamadığı için her erişimde yeni repository nesnesi oluşturulur; hepsi aynı `DbContext`'i paylaştığından değişiklik takibi tutarlıdır. `Program.cs` artık `IProductRepository` yerine `IUnitOfWork` kaydını (`AddScoped`) yapar.
+4. **Servislerin Unit of Work'e geçişi:** `ProductService`, `IProductRepository` yerine `IUnitOfWork` alır; yazma işlemlerinden sonra `SaveChangesAsync` çağırır. `IProductService`'e `Update(Product)` eklendi. Yeni `ICategoryService`/`CategoryService`, kategorileri `uow.Categories.ListAsync()` ile listeler.
+5. **Ürün oluşturma ve doğrulama (FluentValidation):** `POST /api/products`, `CreateProductRequest(Name, Sku, Price, Stock, CategoryId)` kaydını alır. `CreateProductRequestValidator`, ad için zorunluluk ile 2–200 karakter sınırını, fiyat için `> 0`, stok için `>= 0` kuralını uygular; `AddValidatorsFromAssemblyContaining` doğrulayıcıları DI'a kaydeder. Geçersiz istekte controller, `PropertyName` ve `ErrorMessage` alanlarıyla HTTP 400 döndürür; başarıda `CreatedAtAction` ile 201 ve `Location` başlığı üretir. SKU ve `CategoryId` için henüz doğrulama kuralı yoktur.
+6. **Yeni kategori uç noktası:** `GET /api/categories`, kategorileri döndürür.
+7. **SQLite dosyası:** `ecommerce.db` bu commit'lerde de güncellenmiştir.
+
 ## Çalıştırma
 
 Gereksinim: **.NET 10 SDK**.
@@ -127,12 +139,16 @@ curl.exe http://localhost:5001/api/products/info
 curl.exe -i http://localhost:5001/error
 ```
 
-İlk istek (Development'ta seed edilen) üç ürünün listesini kategorileriyle döndürür; ikinci istek `id=1` ürününü getirir. Yeni uç noktalar:
+İlk istek (Development'ta seed edilen) üç ürünün listesini döndürür (1 Aralık'tan itibaren kategori bilgisi yüklenmez); ikinci istek `id=1` ürününü getirir. Yeni uç noktalar:
 
 ```powershell
 curl.exe http://localhost:5001/api/products/summary
 curl.exe http://localhost:5001/api/products/get-by-category/1
+curl.exe http://localhost:5001/api/categories
+curl.exe -X POST http://localhost:5001/api/products -H "Content-Type: application/json" -d '{"name":"Kulaklik","sku":"KLK-1","price":500,"stock":10,"categoryId":1}'
 ```
+
+`POST` isteği geçerliyse 201, doğrulama başarısızsa 400 ve hata listesi döndürür.
 
 `summary` yanıtı örneği:
 
