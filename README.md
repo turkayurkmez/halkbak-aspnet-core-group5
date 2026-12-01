@@ -6,9 +6,9 @@ Bu depo, ASP.NET Core eğitiminde geliştirilen ECommerce API projesini ve SOLID
 
 - [ECommerce.slnx](ECommerce/ECommerce.slnx): Çözüm dosyası.
 - [ECommerce.API](ECommerce/ECommerce.API): ASP.NET Core web uygulaması.
-- [ECommerce.Application](ECommerce/ECommerce.Application): Bellek içi ürün işlemlerini sağlayan uygulama katmanı.
+- [ECommerce.Application](ECommerce/ECommerce.Application): Ürün/sipariş servisleri ve repository sözleşmelerini içeren uygulama katmanı.
 - [ECommerce.Domain](ECommerce/ECommerce.Domain): Ürün varlığını içeren domain katmanı.
-- [ECommerce.Infrastructure](ECommerce/ECommerce.Infrastructure): SQLite/EF Core `DbContext`, migration'lar ve repository uygulamalarını içeren katman.
+- [ECommerce.Infrastructure](ECommerce/ECommerce.Infrastructure): SQLite/EF Core `DbContext`, migration'lar, başlangıç verisi (`DbSeeder`) ve repository uygulamalarını içeren katman.
 - [Demo.SOLID](Demo/Demo.SOLID): SRP, OCP, LSP ve ISP örneklerini içeren konsol uygulaması.
 - [Demo.DILifeTime](Demo/Demo.DILifeTime): Singleton, Scoped ve Transient dependency injection yaşam süreleri için POC.
 - [Program.cs](ECommerce/ECommerce.API/Program.cs): Uygulamanın oluşturulması, HTTP işlem hattı ve `/ping` uç noktası.
@@ -78,7 +78,19 @@ Bu depo, ASP.NET Core eğitiminde geliştirilen ECommerce API projesini ve SOLID
 1. **Entity Framework Core ve SQLite:** `AppDbContext`, API'de `AddDbContext` ile yapılandırılır; bağlantı dizesi `Data Source=ecommerce.db` olarak SQLite dosyasını belirtir. Infrastructure projesi EF Core SQLite sağlayıcısını kullanır.
 2. **Domain modeli ve eşlemeler:** `Product`, `Category`, `Customer`, `Order` ve `OrderItem` varlıkları eklendi. Ürün adı için zorunluluk ve 200 karakter sınırı model anotasyonlarıyla; SKU için zorunluluk ve 50 karakter sınırı ile `Price` için `decimal(18,2)` eşlemesi `AppDbContext` içinde tanımlanır. Kategori-ürün, müşteri-sipariş ve sipariş-sipariş kalemi ilişkileri navigation property'leriyle modellenir.
 3. **İlk migration:** `init` migration'ı `Products`, `Category`, `Customer`, `Order` ve `OrderItem` tablolarını ve ilişkili foreign key'leri oluşturur. Migration'da sipariş kaleminin sipariş foreign key'i, `OrderItem.OrderId` yerine `OrderItem.Id` alanına bağlanmıştır; model eşlemesi düzeltilip migration yenilenmeden şema beklenen ilişkiyi kurmaz.
-4. **Veritabanı kullanımının mevcut durumu:** `AppDbContext` yapılandırılmış olsa da `IProductRepository`, DI'da hâlâ `InMemoryProductRepository`'ye bağlanır. Bu nedenle ürün servisi EF Core veritabanını henüz kullanmaz; bellek içi repository'de yalnızca `ListAsync` uygulanmış, diğer operasyonlar tamamlanmamıştır.
+4. **Veritabanı kullanımının o günkü durumu:** `AppDbContext` yapılandırılmış olsa da `IProductRepository`, DI'da hâlâ `InMemoryProductRepository`'ye bağlanır. Bu nedenle ürün servisi EF Core veritabanını henüz kullanmaz; bellek içi repository'de yalnızca `ListAsync` uygulanmış, diğer operasyonlar tamamlanmamıştır.
+
+### 30 Kasım 2026
+
+İncelenen commit'ler: `9758c96`–`5b8af33`.
+
+1. **Migration düzeltmesi:** `fixed_db` migration'ı tabloları çoğul adlara (`Categories`, `Customers`, `Orders`, `OrderItems`) yeniden adlandırır ve sipariş kaleminin sipariş foreign key'ini `Orders` tablosuna bağlayarak 27 Kasım'daki hatalı ilişkiyi düzeltir. `AppDbContext` bu varlıklar için `DbSet` özellikleri içerir.
+2. **Başlangıç verisi (seed):** `DbSeeder.SeedData`, önce `MigrateAsync()` ile bekleyen migration'ları uygular; kategori yoksa `Elektronik`, `Giyim`, `Kitap` kategorilerini ve her birine bağlı birer ürünü ekler. `Program.cs` bunu yalnızca Development ortamında çağırır; Production'da veritabanı otomatik oluşturulmaz.
+3. **EF Core repository'ye geçiş:** `IProductRepository` artık `AddScoped` ile `EFProductRepository`'ye bağlanır (`DbContext` scoped olduğu için repository de scoped olmalıdır). Ürün servisi gerçek SQLite verisini okur. `AddAsync`, `Update` ve `Remove` henüz `NotImplementedException` fırlatır; dolayısıyla yazma operasyonları tamamlanmamıştır.
+4. **Sorgu teknikleri:** Okuma sorgularında `AsNoTracking()` ile değişiklik izleme kapatılır; `ListAsync`, `Include` ile kategori bilgisini de yükler (eager loading). `GetProductsByCategory` ve `GetProductsByPrice`, `Where` ile filtreler. `GetProductSummary`, **projeksiyon** ile yalnızca gerekli sütunları seçip `ProductSummary(Id, Name, Price)` kaydını döndürür.
+5. **Yeni uç noktalar:** `GET /api/products/summary` ürün özetlerini, `GET /api/products/get-by-category/{id}` kategoriye göre ürünleri döndürür. Servis ve repository sözleşmelerine `GetProductSummariesAsync` ve `GetProductsWithCategory` eklendi. Eşleşme olmadığında liste boş döner; `GET /api/products/{id}` bulunamayan ürün için hâlâ özel 404 üretmez.
+6. **JSON döngü yönetimi:** `Product` ↔ `Category` gezinme özellikleri döngü oluşturduğundan `ReferenceHandler.IgnoreCycles` ayarlanmıştır; döngüye neden olan referans serileştirmede `null` olarak yazılır.
+7. **SQLite dosyası:** `ecommerce.db` depoya dahildir; `-shm`/`-wal` geçici dosyaları kaldırılmıştır. Veritabanı dosyasını commit etmek eğitim kolaylığı içindir, gerçek projelerde önerilmez.
 
 ## Çalıştırma
 
@@ -115,11 +127,20 @@ curl.exe http://localhost:5001/api/products/info
 curl.exe -i http://localhost:5001/error
 ```
 
-İlk istek başlangıçtaki üç ürünün listesini döndürür. İkinci isteğin yanıtı:
+İlk istek (Development'ta seed edilen) üç ürünün listesini kategorileriyle döndürür; ikinci istek `id=1` ürününü getirir. Yeni uç noktalar:
+
+```powershell
+curl.exe http://localhost:5001/api/products/summary
+curl.exe http://localhost:5001/api/products/get-by-category/1
+```
+
+`summary` yanıtı örneği:
 
 ```json
-{"id":1,"name":"Ürün A","sku":"Test-001","price":100,"stock":100,"categoryId":1}
+[{"id":1,"name":"Bluetooth Mouse","price":2000}]
 ```
+
+Veritabanı, uygulama Development ortamında ilk kez çalıştığında migration ve seed ile oluşturulur.
 
 Üçüncü isteğin varsayılan Development ayarlarıyla yanıtı:
 
