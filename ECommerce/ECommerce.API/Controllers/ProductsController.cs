@@ -1,5 +1,8 @@
 using ECommerce.API.Options;
+using ECommerce.Application.Requests;
 using ECommerce.Application.Services;
+using ECommerce.Domain;
+using FluentValidation;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.Extensions.Options;
 
@@ -12,10 +15,12 @@ namespace ECommerce.API.Controllers
 
         private readonly ShopOptions shopOptions;
         private readonly IProductService productService;
-        public ProductsController(IOptions<ShopOptions> options, IProductService productService)
+        private readonly IValidator<CreateProductRequest> validator;
+        public ProductsController(IOptions<ShopOptions> options, IProductService productService, IValidator<CreateProductRequest> validator)
         {
             shopOptions = options.Value;
             this.productService = productService;
+            this.validator = validator;
         }
 
         [HttpGet]
@@ -43,6 +48,21 @@ namespace ECommerce.API.Controllers
         public async Task<IActionResult> GetWithCategory(int id)
         {
             return Ok(await productService.GetProductsWithCategory(id));
+        }
+
+
+        [HttpPost]
+        public async Task<IActionResult> Create(CreateProductRequest request)
+        {
+            var result = validator.Validate(request);
+            if (!result.IsValid)
+            {
+                return BadRequest(result.Errors.Select(e=> new {e.PropertyName, e.ErrorMessage}));
+            }
+
+
+            var product = await productService.Create(request);
+            return CreatedAtAction(nameof(GetProduct), routeValues: new { id = product.Id }, value: product);
         }
 
         [HttpGet("info")]

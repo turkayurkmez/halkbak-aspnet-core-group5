@@ -6,8 +6,10 @@ using ECommerce.API.Options;
 using ECommerce.Application.Contracts;
 using ECommerce.Application.Notifications;
 using ECommerce.Application.Services;
+using ECommerce.Application.Validators;
 using ECommerce.Infrastructure.Data;
 using ECommerce.Infrastructure.Repositories;
+using FluentValidation;
 using Microsoft.EntityFrameworkCore;
 using Scalar.AspNetCore;
 
@@ -33,10 +35,14 @@ builder.Services.AddSingleton<INotificationChannel, EmailNotification>();
 builder.Services.AddSingleton<INotificationChannel, WhatsAppNotification>();
 
 
-builder.Services.AddScoped<IProductRepository, EFProductRepository>();
+builder.Services.AddScoped<IUnitOfWork,UnitOfWork>();
+builder.Services.AddScoped<ICategoryService,CategoryService>();
 
 var connectionString = builder.Configuration.GetConnectionString("Default");
 builder.Services.AddDbContext<AppDbContext>(option=>option.UseSqlite(connectionString));
+
+//Sadece 1 tane assembly içindeki sınıfı verin. Geri kalanını kütüphane kendisi bulsun. 
+builder.Services.AddValidatorsFromAssemblyContaining<CreateProductRequestValidator>();
 
 var app = builder.Build(); //bu satır çantanın fermuarını çektiğiniz satırdır.
 
