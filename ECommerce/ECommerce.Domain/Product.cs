@@ -8,7 +8,7 @@ ECommerce uygulamasında ne (hangi varlıklar) var?
 
 Müşteri sepete ürün ekler ve sipariş verir.
 */
-public class Product
+public class Product : IEntity
 {
     public int Id { get; set; }
     [Required(ErrorMessage = "Ürün Adı boş olamaz.")]

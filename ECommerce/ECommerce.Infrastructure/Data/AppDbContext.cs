@@ -34,6 +34,7 @@ public class AppDbContext(DbContextOptions<AppDbContext> options) : DbContext(op
                                     
        //Add-Migration init
        //modelBuilder.Entity<Product>().HasData
+    
     }
 
   
