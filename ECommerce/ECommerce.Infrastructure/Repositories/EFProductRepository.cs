@@ -17,7 +17,7 @@ public class EFProductRepository(AppDbContext db) : Repository<Product>(db), IPr
 
     public async Task<IReadOnlyList<Product>> GetProductsByCategory(int id)
     {
-        return await db.Products.AsNoTracking().Where(p => p.CategoryId == id).ToListAsync();
+        return await db.Products.AsNoTracking().Include(p=>p.Category).Where(p => p.CategoryId == id).ToListAsync();
     }
 
     public async Task<IReadOnlyList<Product>> GetProductsByPrice(decimal min, decimal max)

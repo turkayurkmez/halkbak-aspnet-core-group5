@@ -54,7 +54,7 @@ namespace ECommerce.API.Controllers
         [HttpPost]
         public async Task<IActionResult> Create(CreateProductRequest request)
         {
-            var result = validator.Validate(request);
+            var result = await validator.ValidateAsync(request);
             if (!result.IsValid)
             {
                 return BadRequest(result.Errors.Select(e=> new {e.PropertyName, e.ErrorMessage}));

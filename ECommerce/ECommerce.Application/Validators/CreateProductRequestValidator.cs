@@ -1,4 +1,5 @@
 using System;
+using ECommerce.Application.Contracts;
 using ECommerce.Application.Requests;
 using FluentValidation;
 
@@ -6,7 +7,7 @@ namespace ECommerce.Application.Validators;
 
 public class CreateProductRequestValidator : AbstractValidator<CreateProductRequest>
 {
-    public CreateProductRequestValidator()
+    public CreateProductRequestValidator(IUnitOfWork uow)
     {
         RuleFor(r => r.Name).NotEmpty()
                           .WithMessage("Ad alanı zorunludur")
@@ -21,6 +22,17 @@ public class CreateProductRequestValidator : AbstractValidator<CreateProductRequ
 
         RuleFor(r => r.Stock).GreaterThanOrEqualTo(0)
                            .WithMessage("Stok değeri negatif olamaz");
+
+        RuleFor(r=>r.CategoryId)
+               .MustAsync(async (id,_)=> await uow.Categories.IsExistsAsync(id) )
+               .WithMessage("Belirttiğiniz kategori bulunamadı");
+
+        string pattern ="^[A-Z0-9-]{4,20}$";
+
+        RuleFor(r=>r.Sku)
+              .NotEmpty().WithMessage("SKU zorunludur")       
+              .Matches(pattern)
+              .WithMessage("SKU yalnızca büyük harf, sayı ve '-' içerebilir. Ayrıca 4-20 karakter olmalıdır");
 
     }
 

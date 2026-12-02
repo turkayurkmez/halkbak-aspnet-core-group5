@@ -1,4 +1,5 @@
 using ECommerce.Application.Contracts;
+using ECommerce.Application.Reponses;
 using ECommerce.Application.Requests;
 using ECommerce.Domain;
 
@@ -12,7 +13,7 @@ public interface IProductService
 
     Task<IReadOnlyList<ProductSummary>> GetProductSummariesAsync();
 
-    Task<IReadOnlyList<Product>> GetProductsWithCategory(int categoryId);
+    Task<IReadOnlyList<ProductWithCategoryResponse>> GetProductsWithCategory(int categoryId);
 
     Task Update(Product product);
 }
