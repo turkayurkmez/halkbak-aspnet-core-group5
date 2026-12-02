@@ -4,12 +4,16 @@ using ECommerce.API;
 using ECommerce.API.Middlewares;
 using ECommerce.API.Options;
 using ECommerce.Application.Contracts;
+using ECommerce.Application.Extensions;
+using ECommerce.Application.Mapping;
 using ECommerce.Application.Notifications;
 using ECommerce.Application.Services;
 using ECommerce.Application.Validators;
 using ECommerce.Infrastructure.Data;
+using ECommerce.Infrastructure.Extensions;
 using ECommerce.Infrastructure.Repositories;
 using FluentValidation;
+using Mapster;
 using Microsoft.EntityFrameworkCore;
 using Scalar.AspNetCore;
 
@@ -23,26 +27,14 @@ builder.Services.AddControllers()
                     option.JsonSerializerOptions.ReferenceHandler = ReferenceHandler.IgnoreCycles;
                      
                 });
+
 //appSettings.json içindeki Shop bölümünün değerlerini oku!!!
 builder.Services.Configure<ShopOptions>(builder.Configuration.GetSection(ShopOptions.SectionName));
 builder.Services.AddOpenApi();
 
-builder.Services.AddScoped<IProductService, ProductService>();
-builder.Services.AddScoped<IOrderService, OrderService>();
-builder.Services.AddScoped<NotificationService>();
-builder.Services.AddSingleton<INotificationChannel, SMSNotification>();
-builder.Services.AddSingleton<INotificationChannel, EmailNotification>();
-builder.Services.AddSingleton<INotificationChannel, WhatsAppNotification>();
-
-
-builder.Services.AddScoped<IUnitOfWork,UnitOfWork>();
-builder.Services.AddScoped<ICategoryService,CategoryService>();
-
-var connectionString = builder.Configuration.GetConnectionString("Default");
-builder.Services.AddDbContext<AppDbContext>(option=>option.UseSqlite(connectionString));
-
-//Sadece 1 tane assembly içindeki sınıfı verin. Geri kalanını kütüphane kendisi bulsun. 
-builder.Services.AddValidatorsFromAssemblyContaining<CreateProductRequestValidator>();
+//buradaki kalabalığı, Application ve Infrastructure katmanlarına ayırdık:
+builder.Services.AddApplication();
+builder.Services.AddInfrastructure(builder.Configuration);
 
 var app = builder.Build(); //bu satır çantanın fermuarını çektiğiniz satırdır.
 

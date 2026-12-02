@@ -2,6 +2,7 @@
 using ECommerce.Application.Reponses;
 using ECommerce.Application.Requests;
 using ECommerce.Domain;
+using Mapster;
 
 namespace ECommerce.Application.Services;
 
@@ -23,14 +24,16 @@ public class ProductService(IUnitOfWork uow) : IProductService
 
     public async Task<Product> Create(CreateProductRequest request)
     {
-        var product = new Product
-        {
-            CategoryId = request.CategoryId,
-            Name = request.Name,
-            Price = request.Price,
-            Sku = request.Sku,
-            Stock = request.Stock
-        };
+        // var product = new Product
+        // {
+        //     CategoryId = request.CategoryId,
+        //     Name = request.Name,
+        //     Price = request.Price,
+        //     Sku = request.Sku,
+        //     Stock = request.Stock
+        // };
+
+        var product = request.Adapt<Product>();
         await uow.Products.AddAsync(product);
         await uow.SaveChangesAsync();
         return product;
@@ -44,11 +47,13 @@ public class ProductService(IUnitOfWork uow) : IProductService
     public async Task<IReadOnlyList<ProductWithCategoryResponse>> GetProductsWithCategory(int categoryId)
     {
         var products = await uow.Products.GetProductsByCategory(categoryId);
-        var result = products.Select(p=> new ProductWithCategoryResponse(Id: p.Id, Name:p.Name, 
-                                                                         Sku:p.Sku, Price:p.Price,Stock:p.Stock, 
-                                                                         CategoryName: p.Category?.Name ?? string.Empty))
-                             .ToList();
-        return result;                                                                 
+        // var result = products.Select(p=> new ProductWithCategoryResponse(Id: p.Id, Name:p.Name, 
+        //                                                                  Sku:p.Sku, Price:p.Price,Stock:p.Stock, 
+        //                                                                  CategoryName: p.Category?.Name ?? string.Empty))
+        //                      .ToList();
+
+        var result = products.Adapt<IReadOnlyList<ProductWithCategoryResponse>>();
+        return result;
     }
 
     public async Task Update(Product product)
