@@ -6,9 +6,9 @@ Bu depo, ASP.NET Core eğitiminde geliştirilen ECommerce API projesini ve SOLID
 
 - [ECommerce.slnx](ECommerce/ECommerce.slnx): Çözüm dosyası.
 - [ECommerce.API](ECommerce/ECommerce.API): ASP.NET Core web uygulaması.
-- [ECommerce.Application](ECommerce/ECommerce.Application): Ürün/kategori/sipariş servisleri, istek modelleri, FluentValidation doğrulayıcıları ve repository/Unit of Work sözleşmelerini içeren uygulama katmanı.
+- [ECommerce.Application](ECommerce/ECommerce.Application): Ürün/kategori/sipariş servisleri, istek/yanıt modelleri (DTO), FluentValidation doğrulayıcıları, Mapster eşleme yapılandırmaları, `AddApplication` uzantısı ve repository/Unit of Work sözleşmelerini içeren uygulama katmanı.
 - [ECommerce.Domain](ECommerce/ECommerce.Domain): `IEntity` işaretleyici arayüzünü ve ürün, kategori, müşteri, sipariş varlıklarını içeren domain katmanı.
-- [ECommerce.Infrastructure](ECommerce/ECommerce.Infrastructure): SQLite/EF Core `DbContext`, migration'lar, başlangıç verisi (`DbSeeder`) generic `Repository<T>`, `EFProductRepository` ve `UnitOfWork` uygulamalarını içeren katman.
+- [ECommerce.Infrastructure](ECommerce/ECommerce.Infrastructure): SQLite/EF Core `DbContext`, migration'lar, başlangıç verisi (`DbSeeder`) generic `Repository<T>`, `EFProductRepository` ve `UnitOfWork` uygulamalarını ve `AddInfrastructure` uzantısını içeren katman.
 - [Demo.SOLID](Demo/Demo.SOLID): SRP, OCP, LSP ve ISP örneklerini içeren konsol uygulaması.
 - [Demo.DILifeTime](Demo/Demo.DILifeTime): Singleton, Scoped ve Transient dependency injection yaşam süreleri için POC.
 - [Program.cs](ECommerce/ECommerce.API/Program.cs): Uygulamanın oluşturulması, HTTP işlem hattı ve `/ping` uç noktası.
@@ -104,6 +104,18 @@ Bu depo, ASP.NET Core eğitiminde geliştirilen ECommerce API projesini ve SOLID
 6. **Yeni kategori uç noktası:** `GET /api/categories`, kategorileri döndürür.
 7. **SQLite dosyası:** `ecommerce.db` bu commit'lerde de güncellenmiştir.
 
+### 2 Aralık 2026
+
+İncelenen commit'ler: `da84b3d`–`cdbc7c9`.
+
+1. **DTO (yanıt modeli):** `GetProductsWithCategory` artık `Product` varlığı yerine `ProductWithCategoryResponse(Id, Name, Sku, Price, Stock, CategoryName)` kaydını döndürür. Böylece domain varlığı API'ye sızmaz, `Product` ↔ `Category` döngüsü yanıta yansımaz ve istemciye yalnızca gereken alanlar gider. `EFProductRepository.GetProductsByCategory`, kategori adı için `Include(p => p.Category)` kullanır.
+2. **Doğrulama güçlendirildi:** Controller `ValidateAsync` kullanır. `CreateProductRequestValidator` artık `IUnitOfWork` alır; `CategoryId` için `MustAsync` ile kategorinin veritabanında var olduğunu denetler. SKU zorunludur ve `^[A-Z0-9-]{4,20}$` desenine uymalıdır (yalnızca büyük harf, rakam ve `-`; 4–20 karakter). Bu, 1 Aralık'taki "SKU ve `CategoryId` için kural yoktur" notunu geçersiz kılar.
+3. **Mapster ile nesne eşleme:** Application projesine `Mapster` ve `Mapster.DependencyInjection` paketleri eklendi. `ProductService.Create`, `request.Adapt<Product>()` ile; `GetProductsWithCategory`, `products.Adapt<IReadOnlyList<ProductWithCategoryResponse>>()` ile elle yazılan atamaların yerini alır (eski kod yorum satırı olarak bırakılmıştır).
+4. **Eşleme yapılandırması:** [ProductMappingConfig.cs](ECommerce/ECommerce.Application/Mapping/ProductMappingConfig.cs), `IRegister` ile varsayılan davranışın yetmediği kuralları tanımlar: `Product → ProductWithCategoryResponse` için `CategoryName`, `Category?.Name` (yoksa boş metin) değerinden gelir; `CreateProductRequest → Product` için `Id` ve `Category` yok sayılır. `OrderItem` için toplam hesabı örneği yorum satırındadır (ve içinde `Quantit` yazım hatası vardır).
+5. **Mapster kaydı:** `AddApplication` içinde `RequireDestinationMemberSource(true)` ile hedefteki her üyenin kaynakta karşılığı olması zorunlu kılınır; `Scan` ile `IRegister` sınıfları bulunur, `AddMapster()` DI'a kaydedilir ve `Compile()` ile eşlemeler başlangıçta derlenip hatalar uygulama açılırken yakalanır.
+6. **Servis kayıtlarının katmanlara taşınması:** `Program.cs`'teki kalabalık kayıtlar `AddApplication()` (servisler, bildirim kanalları, FluentValidation, Mapster) ve `AddInfrastructure(configuration)` (`IUnitOfWork`, SQLite `AppDbContext`) uzantı metotlarına taşındı; `Program.cs` yalnızca bu iki çağrıyı yapar.
+7. **SQLite dosyası:** `ecommerce.db` bu commit'lerde de güncellenmiştir.
+
 ## Çalıştırma
 
 Gereksinim: **.NET 10 SDK**.
@@ -148,7 +160,7 @@ curl.exe http://localhost:5001/api/categories
 curl.exe -X POST http://localhost:5001/api/products -H "Content-Type: application/json" -d '{"name":"Kulaklik","sku":"KLK-1","price":500,"stock":10,"categoryId":1}'
 ```
 
-`POST` isteği geçerliyse 201, doğrulama başarısızsa 400 ve hata listesi döndürür.
+`POST` isteği geçerliyse 201, doğrulama başarısızsa (ör. var olmayan kategori ya da geçersiz SKU) 400 ve hata listesi döndürür. `get-by-category/{id}` yanıtı `ProductWithCategoryResponse` biçimindedir (`id`, `name`, `sku`, `price`, `stock`, `categoryName`).
 
 `summary` yanıtı örneği:
 
