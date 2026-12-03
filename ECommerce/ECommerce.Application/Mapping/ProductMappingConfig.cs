@@ -18,6 +18,9 @@ public class ProductMappingConfig : IRegister
        config.NewConfig<CreateProductRequest, Product>()
              .Ignore(dest=> dest.Id, dest=>dest.Category!);
 
+       config.NewConfig<UpdateProductRequest, Product>()
+             .Ignore(dest=>dest.Category!);
+
 
     //    config.NewConfig<OrderItem, OrderItemDto>()
     //          .Map(dest=>dest.Total, src=>src.UnitPrice * src.Quantit);      

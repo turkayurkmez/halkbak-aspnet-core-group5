@@ -19,12 +19,12 @@ namespace ECommerce.API.Controllers
         private readonly IProductService productService;
         private readonly IValidator<CreateProductRequest> validator;
 
-       // private readonly CreateProductCommandHandler createProductCommandHandler;
+        // private readonly CreateProductCommandHandler createProductCommandHandler;
 
-       private readonly IMediator mediator;
-        public ProductsController(IOptions<ShopOptions> options, 
-                                  IProductService productService, 
-                                  IValidator<CreateProductRequest> validator, 
+        private readonly IMediator mediator;
+        public ProductsController(IOptions<ShopOptions> options,
+                                  IProductService productService,
+                                  IValidator<CreateProductRequest> validator,
                                   IMediator mediator)
         {
             shopOptions = options.Value;
@@ -36,8 +36,8 @@ namespace ECommerce.API.Controllers
         [HttpGet]
         public async Task<IActionResult> GetProducts()
         {
-
-            return Ok(await productService.GetProductsAsync());
+            var request = new GetProductsRequest();
+            return Ok(await mediator.Send(request));
         }
 
         [HttpGet("{id}")]
@@ -64,16 +64,33 @@ namespace ECommerce.API.Controllers
         [HttpPost]
         public async Task<IActionResult> Create(CreateProductRequest request)
         {
-            var result = await validator.ValidateAsync(request);
-            if (!result.IsValid)
-            {
-                return BadRequest(result.Errors.Select(e=> new {e.PropertyName, e.ErrorMessage}));
-            }
+            // var result = await validator.ValidateAsync(request);
+            // if (!result.IsValid)
+            // {
+            //     return BadRequest(result.Errors.Select(e=> new {e.PropertyName, e.ErrorMessage}));
+            // }
 
 
             var product = await mediator.Send(request);
             return CreatedAtAction(nameof(GetProduct), routeValues: new { id = product.Id }, value: product);
         }
+
+
+        [HttpPut("{id:int}")]
+        public async Task<IActionResult> Update(int id, UpdateProductRequest request)
+        {
+            if (id != request.Id)
+            {
+                return BadRequest(new { message = "güncellemek istediğiniz ürün bilgileri tutarsız" });
+            }
+
+            await mediator.Send(request);
+            return NoContent();
+        }
+
+
+
+
 
         [HttpGet("info")]
         public IActionResult GetShopInfo()

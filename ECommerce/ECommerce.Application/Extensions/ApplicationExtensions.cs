@@ -1,4 +1,5 @@
 using System;
+using ECommerce.Application.Behaviors;
 using ECommerce.Application.Features.Products.Commands;
 using ECommerce.Application.Mapping;
 using ECommerce.Application.Notifications;
@@ -32,6 +33,7 @@ public static class ApplicationExtensions
         services.AddMediatR(config =>
         {
            config.RegisterServicesFromAssemblyContaining<CreateProductCommandHandler>(); 
+           config.AddOpenBehavior(typeof(ValidationBehavior<,>));
         });
 
         return services;
