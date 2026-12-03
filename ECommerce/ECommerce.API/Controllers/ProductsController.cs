@@ -1,8 +1,10 @@
 using ECommerce.API.Options;
+using ECommerce.Application.Features.Products.Commands;
 using ECommerce.Application.Requests;
 using ECommerce.Application.Services;
 using ECommerce.Domain;
 using FluentValidation;
+using MediatR;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.Extensions.Options;
 
@@ -16,11 +18,19 @@ namespace ECommerce.API.Controllers
         private readonly ShopOptions shopOptions;
         private readonly IProductService productService;
         private readonly IValidator<CreateProductRequest> validator;
-        public ProductsController(IOptions<ShopOptions> options, IProductService productService, IValidator<CreateProductRequest> validator)
+
+       // private readonly CreateProductCommandHandler createProductCommandHandler;
+
+       private readonly IMediator mediator;
+        public ProductsController(IOptions<ShopOptions> options, 
+                                  IProductService productService, 
+                                  IValidator<CreateProductRequest> validator, 
+                                  IMediator mediator)
         {
             shopOptions = options.Value;
             this.productService = productService;
             this.validator = validator;
+            this.mediator = mediator;
         }
 
         [HttpGet]
@@ -61,7 +71,7 @@ namespace ECommerce.API.Controllers
             }
 
 
-            var product = await productService.Create(request);
+            var product = await mediator.Send(request);
             return CreatedAtAction(nameof(GetProduct), routeValues: new { id = product.Id }, value: product);
         }
 

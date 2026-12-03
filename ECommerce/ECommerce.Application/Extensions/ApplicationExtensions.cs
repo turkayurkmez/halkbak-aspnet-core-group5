@@ -1,4 +1,5 @@
 using System;
+using ECommerce.Application.Features.Products.Commands;
 using ECommerce.Application.Mapping;
 using ECommerce.Application.Notifications;
 using ECommerce.Application.Services;
@@ -27,6 +28,11 @@ public static class ApplicationExtensions
         TypeAdapterConfig.GlobalSettings.Scan(typeof(ProductMappingConfig).Assembly);
         services.AddMapster();
         TypeAdapterConfig.GlobalSettings.Compile();
+
+        services.AddMediatR(config =>
+        {
+           config.RegisterServicesFromAssemblyContaining<CreateProductCommandHandler>(); 
+        });
 
         return services;
     }

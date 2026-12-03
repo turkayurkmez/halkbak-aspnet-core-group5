@@ -5,6 +5,7 @@ using ECommerce.API.Middlewares;
 using ECommerce.API.Options;
 using ECommerce.Application.Contracts;
 using ECommerce.Application.Extensions;
+using ECommerce.Application.Features.Products.Commands;
 using ECommerce.Application.Mapping;
 using ECommerce.Application.Notifications;
 using ECommerce.Application.Services;
@@ -32,6 +33,8 @@ builder.Services.AddControllers()
 builder.Services.Configure<ShopOptions>(builder.Configuration.GetSection(ShopOptions.SectionName));
 builder.Services.AddOpenApi();
 
+
+//builder.Services.AddScoped<CreateProductCommandHandler>();
 //buradaki kalabalığı, Application ve Infrastructure katmanlarına ayırdık:
 builder.Services.AddApplication();
 builder.Services.AddInfrastructure(builder.Configuration);

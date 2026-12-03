@@ -17,7 +17,16 @@ public interface IProductService
 
     Task Update(Product product);
 
+
+
     /*
     Uygulama ürün nesnesiyle ilgili her yeni özellik geliştirdiğinde,  buraya fonksiyon eklenecek.
+    Paradigma:
+    bir Feature -> bir  Function
+    Yeni Paradigma:
+    bir Feature -> bir kaç nesnenin birlikte çalışması
+    Vertical Slice
+
+    On yıl sonra 100 fonksiyon olabilir.....
     */
 }
