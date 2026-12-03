@@ -16,4 +16,8 @@ public interface IProductService
     Task<IReadOnlyList<ProductWithCategoryResponse>> GetProductsWithCategory(int categoryId);
 
     Task Update(Product product);
+
+    /*
+    Uygulama ürün nesnesiyle ilgili her yeni özellik geliştirdiğinde,  buraya fonksiyon eklenecek.
+    */
 }
