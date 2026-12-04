@@ -25,10 +25,10 @@ public static class ApplicationExtensions
         //Sadece 1 tane assembly içindeki sınıfı verin. Geri kalanını kütüphane kendisi bulsun. 
         services.AddValidatorsFromAssemblyContaining<CreateProductRequestValidator>();
 
-        TypeAdapterConfig.GlobalSettings.Default.RequireDestinationMemberSource(true);
-        TypeAdapterConfig.GlobalSettings.Scan(typeof(ProductMappingConfig).Assembly);
-        services.AddMapster();
-        TypeAdapterConfig.GlobalSettings.Compile();
+        // TypeAdapterConfig.GlobalSettings.Default.RequireDestinationMemberSource(true);
+        // TypeAdapterConfig.GlobalSettings.Scan(typeof(ProductMappingConfig).Assembly);
+        // services.AddMapster();
+        // TypeAdapterConfig.GlobalSettings.Compile();
 
         services.AddMediatR(config =>
         {
