@@ -15,6 +15,7 @@ using ECommerce.Infrastructure.Extensions;
 using ECommerce.Infrastructure.Repositories;
 using FluentValidation;
 using Mapster;
+using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.EntityFrameworkCore;
 using Scalar.AspNetCore;
 
@@ -29,6 +30,12 @@ builder.Services.AddControllers()
                      
                 });
 
+//REST: REpresentational State Transfer
+builder.Services.AddAuthentication(JwtBearerDefaults.AuthenticationScheme).AddJwtBearer();
+
+builder.Services.AddAuthorization();
+
+
 //appSettings.json içindeki Shop bölümünün değerlerini oku!!!
 builder.Services.Configure<ShopOptions>(builder.Configuration.GetSection(ShopOptions.SectionName));
 builder.Services.AddOpenApi();
@@ -38,6 +45,8 @@ builder.Services.AddOpenApi();
 //buradaki kalabalığı, Application ve Infrastructure katmanlarına ayırdık:
 builder.Services.AddApplication();
 builder.Services.AddInfrastructure(builder.Configuration);
+
+
 
 var app = builder.Build(); //bu satır çantanın fermuarını çektiğiniz satırdır.
 
@@ -75,7 +84,8 @@ app.UseMiddleware<RequestTimingMiddleware>();
 // });
 
 
-
+app.UseAuthentication();
+app.UseAuthorization();
 
 // Configure the HTTP request pipeline.
 app.MapGet("/ping", () => Results.Ok(new { durum = "Her şey yolunda" }));

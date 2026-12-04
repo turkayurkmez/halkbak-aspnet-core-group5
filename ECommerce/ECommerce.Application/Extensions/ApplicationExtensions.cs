@@ -36,6 +36,8 @@ public static class ApplicationExtensions
            config.AddOpenBehavior(typeof(ValidationBehavior<,>));
         });
 
+        services.AddSingleton<UserService>(); //fake user servisi eklendi.
+
         return services;
     }
 }
