@@ -1,7 +1,9 @@
 using System.Diagnostics;
+using System.Text;
 using System.Text.Json.Serialization;
 using ECommerce.API;
 using ECommerce.API.Middlewares;
+using ECommerce.API.OpenApi;
 using ECommerce.API.Options;
 using ECommerce.Application.Contracts;
 using ECommerce.Application.Extensions;
@@ -17,6 +19,7 @@ using FluentValidation;
 using Mapster;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.IdentityModel.Tokens;
 using Scalar.AspNetCore;
 
 var builder = WebApplication.CreateBuilder(args);
@@ -31,14 +34,34 @@ builder.Services.AddControllers()
                 });
 
 //REST: REpresentational State Transfer
-builder.Services.AddAuthentication(JwtBearerDefaults.AuthenticationScheme).AddJwtBearer();
+builder.Services.AddAuthentication(JwtBearerDefaults.AuthenticationScheme)
+                .AddJwtBearer(bearer =>
+                {
+                    bearer.MapInboundClaims = false;
+                    bearer.TokenValidationParameters = new Microsoft.IdentityModel.Tokens.TokenValidationParameters
+                    {
+                       ValidateIssuer =true,
+                       ValidIssuer = JwtService.Issuer,
+                       ValidateAudience = true,
+                       ValidAudience = JwtService.Audience,
+                       ValidateIssuerSigningKey = true,
+                       IssuerSigningKey = new SymmetricSecurityKey(Encoding.UTF8.GetBytes(JwtService.SigningKey)),
+                       ValidAlgorithms = [SecurityAlgorithms.HmacSha256],
+                       ValidateLifetime = true,
+                       RoleClaimType = "role"  
+                    };
+                });
 
 builder.Services.AddAuthorization();
 
 
 //appSettings.json içindeki Shop bölümünün değerlerini oku!!!
 builder.Services.Configure<ShopOptions>(builder.Configuration.GetSection(ShopOptions.SectionName));
-builder.Services.AddOpenApi();
+builder.Services.AddOpenApi(options =>
+{
+    options.AddDocumentTransformer<BearerSecuritySchemeTransformer>();
+    options.AddOperationTransformer<AuthorizeOperationTransformer>();
+});
 
 
 //builder.Services.AddScoped<CreateProductCommandHandler>();
@@ -96,7 +119,9 @@ app.MapControllers();
 if (app.Environment.IsDevelopment())
 {
     app.MapOpenApi();
-    app.MapScalarApiReference();
+    app.MapScalarApiReference(options=>options.WithTitle("ECommerce API")
+                                              .AddPreferredSecuritySchemes("Bearer")
+    );
 
     using var scope = app.Services.CreateScope();
     var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();

@@ -62,7 +62,7 @@ namespace ECommerce.API.Controllers
         }
 
 
-        [Authorize] 
+        [Authorize(Roles = Roles.Admin)] 
         [HttpPost]        
         public async Task<IActionResult> Create(CreateProductRequest request)
         {
