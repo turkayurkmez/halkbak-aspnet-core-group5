@@ -139,6 +139,19 @@ Bu depo, ASP.NET Core eğitiminde geliştirilen ECommerce API projesini ve SOLID
 6. **Mapster kaydı:** `AddApplication` içindeki global Mapster ayarları (`RequireDestinationMemberSource`, `Scan`, `AddMapster`, `Compile`) yorum satırına alınmıştır.
 7. **SQLite dosyası:** `ecommerce.db` bu commit'lerde de güncellenmiştir.
 
+### 7 Aralık 2026
+
+İncelenen commit'ler: `ba69cbf`–`decdb19` (`5bc2fb4` yalnızca README güncellemesidir).
+
+1. **JWT üretimi:** `IJWTService` / `JwtService` (scoped), `JsonWebTokenHandler` ile HMAC-SHA256 imzalı token üretir ve `AuthResponse(Token, expires)` döndürür. Token'da `iss` (`api.ecommerce`), `aud` (`client.ecommece`), 15 dakikalık geçerlilik ve `sub`, `email`, `name`, `birthdate`, `role` claim'leri bulunur. İmza anahtarı kodda sabittir; kodun kendi yorumu da bunun yalnızca eğitim amaçlı olduğunu, gerçekte kodda tutulmaması gerektiğini söyler (yapılandırma/gizli anahtar deposu kullanılmalıdır).
+2. **Login gerçek token döndürür:** `LoginRequestHandler`, 4 Aralık'taki sabit `"TOKEN BURADA"` yerine `jwtService.CreateToken(user)` kullanır; geçersiz kimlik bilgisinde artık `UnauthorizedAccessException` fırlatır. Bu, 4 Aralık'taki "token üretilmez" notunu geçersiz kılar.
+3. **Kayıt (register):** `RegisterRequest(Email, FullName, Password, BirthDate)` ve `RegisterRequestHandler`, isteği Mapster ile `User`'a çevirir, bellekteki `UserService.AddUser` ile ekler ve login ile aynı servisten token döndürür. İstekte rol bulunmadığından yeni kullanıcının `Roles` dizisi boştur. Kullanıcılar veritabanına değil belleğe yazılır; uygulama yeniden başlayınca kaybolur.
+4. **AuthController:** `POST /api/auth/login` (200) ve `POST /api/auth/register` (201) uçları, istekleri MediatR'a gönderir. 4 Aralık'taki "hiçbir controller login'i çağırmaz" notu artık geçerli değildir.
+5. **JWT doğrulama ayarları:** `AddJwtBearer` artık `TokenValidationParameters` ile issuer, audience, imza anahtarı, izinli algoritma (yalnızca HS256) ve süre doğrulamasını yapar. `MapInboundClaims = false` ile claim adları dönüştürülmeden korunur; `RoleClaimType = "role"` olduğundan `[Authorize(Roles = ...)]` token'daki `role` claim'ini kullanır.
+6. **Rol bazlı yetkilendirme:** `POST /api/products` artık yalnızca `Admin` rolüne açıktır (`[Authorize(Roles = Roles.Admin)]`); önceden her doğrulanmış kullanıcı çağırabiliyordu.
+7. **OpenAPI güvenlik şeması:** `BearerSecuritySchemeTransformer` belgeye `Bearer` (HTTP, JWT) şemasını ekler; `AuthorizeOperationTransformer`, `[Authorize]` taşıyan ve `[AllowAnonymous]` taşımayan uç noktalara güvenlik gereksinimi ekler. Scalar arayüzü başlığı `ECommerce API` yapılmış ve `Bearer` şeması varsayılan seçilmiştir; böylece token arayüzden girilebilir.
+8. **Küçük değişiklikler:** `ECommerce.API.http` dosyasındaki ana adres `http://localhost:5001` olarak güncellendi; `ecommerce.db` yeniden commit edildi.
+
 ## Çalıştırma
 
 Gereksinim: **.NET 10 SDK**.
