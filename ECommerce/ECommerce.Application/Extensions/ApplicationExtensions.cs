@@ -37,6 +37,7 @@ public static class ApplicationExtensions
         });
 
         services.AddSingleton<UserService>(); //fake user servisi eklendi.
+        services.AddScoped<IJWTService, JwtService>();
 
         return services;
     }
