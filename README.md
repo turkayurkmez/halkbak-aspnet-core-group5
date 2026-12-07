@@ -116,6 +116,29 @@ Bu depo, ASP.NET Core eğitiminde geliştirilen ECommerce API projesini ve SOLID
 6. **Servis kayıtlarının katmanlara taşınması:** `Program.cs`'teki kalabalık kayıtlar `AddApplication()` (servisler, bildirim kanalları, FluentValidation, Mapster) ve `AddInfrastructure(configuration)` (`IUnitOfWork`, SQLite `AppDbContext`) uzantı metotlarına taşındı; `Program.cs` yalnızca bu iki çağrıyı yapar.
 7. **SQLite dosyası:** `ecommerce.db` bu commit'lerde de güncellenmiştir.
 
+### 3 Aralık 2026
+
+İncelenen commit'ler: `ba852de`–`ad4d876`.
+
+1. **Vertical Slice paradigması:** `IProductService` üzerindeki yorum, "bir özellik = tek fonksiyon" yaklaşımından "bir özellik = birlikte çalışan birkaç nesne" yaklaşımına geçişi anlatır; servis arayüzünün zamanla şişmesi (yüzlerce fonksiyon) sorunu gerekçedir.
+2. **MediatR ve CQRS:** Application projesine `MediatR` (12.5.0) eklendi; `AddApplication` içinde `RegisterServicesFromAssemblyContaining<CreateProductCommandHandler>()` ile handler'lar kaydedilir. İstekler `IRequest<T>` uygulayan kayıtlardır (`CreateProductRequest`, `UpdateProductRequest`, `GetProductsRequest`) ve controller `IMediator.Send` ile gönderir. Özellikler `Features/Products/Commands` ve `Features/Products/Queries` klasörlerinde toplanır.
+3. **Command ve Query ayrımı:** `CreateProductCommandHandler` (`ProductResponse` döner) ve `UpdateProductCommandHandler` yazma işlemlerini; `GetProductsQueryHandler` okuma işlemini yürütür. Mapster `Adapt` eşlemeleri handler'lara taşındı; `UpdateProductRequest → Product` eşlemesinde `Category` yok sayılır.
+4. **Güncelleme uç noktası:** `PUT /api/products/{id}`; rota `id` değeri gövdedeki `Id` ile uyuşmazsa 400, başarılıysa 204 döner. Ürün yoksa handler genel `Exception("Ürün bulunamadı")` fırlatır. `UpdateProductRequestValidator`, oluşturma kurallarının (ad, fiyat, stok, kategori varlığı, SKU deseni) aynısını uygular.
+5. **ValidationBehavior (pipeline):** `IPipelineBehavior<,>` uygulayan `ValidationBehavior`, `AddOpenBehavior` ile kaydedilir; ilgili isteğin tüm `IValidator`'larını çalıştırır, hata varsa `ValidationException` fırlatır. Böylece controller'daki elle doğrulama yorum satırına alındı. `GET` ürün listesi de artık `GetProductsRequest` ile MediatR üzerinden çalışır.
+6. **SQLite dosyası:** `ecommerce.db` güncellenmiştir; ilk commit'te eklenen `-shm`/`-wal` dosyaları ikinci commit'te silinmiştir.
+
+### 4 Aralık 2026
+
+İncelenen commit'ler: `bc62621`–`50b6b20`.
+
+1. **Kategori oluşturma (CQRS):** `CategoriesController.Create` (`POST`), `CreateCategoryRequest`'i MediatR'a gönderir. İstek, yanıt (`CategoryResponse`), handler ve `CreateCategoryRequestValidator` (boş olamaz, en az 2 karakter) tek `Features/Categories/Commands/CreateCategory` klasöründe, yani dikey dilim olarak tutulur. Yanıt `Created` ile döner; konum URL'i şimdilik sabit örnek adrestir (`http://demo-url.com`).
+2. **Doğrulama hatalarının HTTP karşılığı:** `ExceptionHandlingMiddleware` artık `ValidationException` yakalar, hataları özellik adına göre gruplar ve `Results.ValidationProblem` ile 400 (ProblemDetails) döndürür; uyarı düzeyinde günlük yazar. Diğer hatalar 500 ve genel mesajla kalır.
+3. **Kimlik doğrulama altyapısı:** `Microsoft.AspNetCore.Authentication.JwtBearer` paketi eklendi; `Program.cs` içinde `AddAuthentication(JwtBearer)`, `AddAuthorization`, `UseAuthentication` ve `UseAuthorization` yapılandırıldı. Ürün oluşturma (`POST /api/products`) `[Authorize]` ile korunur. `AddJwtBearer()` henüz token doğrulama parametreleri içermez; bu nedenle yapılandırma tamamlanmamıştır.
+4. **Login özelliği:** `LoginRequest(Email, Password)` → `AuthResponse(Token, expires)` ve `LoginRequestHandler`. Kimlik bilgileri geçersizse `ArgumentException` fırlatılır. Token üretimi yapılmaz: handler sabit `"TOKEN BURADA"` metnini ve 15 dakikalık süreyi döndürür (TODO). Henüz bir controller ucu da bu isteği çağırmaz.
+5. **Sahte kullanıcı servisi:** `UserService` (singleton), bellekte üç kullanıcı (Admin ve iki Customer) tutar ve `ValidateUser` ile eşleşme arar. Şifreler düz metindir; yalnızca eğitim amaçlıdır, gerçek uygulamada karma (hash) kullanılmalıdır. `User` varlığı `IEntity`'yi uygular; `Roles` sabitleri `Admin` ve `Customer`'dır.
+6. **Mapster kaydı:** `AddApplication` içindeki global Mapster ayarları (`RequireDestinationMemberSource`, `Scan`, `AddMapster`, `Compile`) yorum satırına alınmıştır.
+7. **SQLite dosyası:** `ecommerce.db` bu commit'lerde de güncellenmiştir.
+
 ## Çalıştırma
 
 Gereksinim: **.NET 10 SDK**.
