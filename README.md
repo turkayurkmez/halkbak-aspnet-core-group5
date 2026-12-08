@@ -15,6 +15,7 @@ Bu depo, ASP.NET Core eğitiminde geliştirilen ECommerce API projesini ve SOLID
 - [Middlewares](ECommerce/ECommerce.API/Middlewares): İstekleri günlüğe kaydeden ve sürelerini ölçen özel middleware sınıfları.
 - [ProductsController.cs](ECommerce/ECommerce.API/Controllers/ProductsController.cs): Ürün ve mağaza bilgisi için örnek controller uç noktaları.
 - [ShopOptions.cs](ECommerce/ECommerce.API/Options/ShopOptions.cs): `Shop` yapılandırma bölümünün tipli karşılığı.
+- [Authorization](ECommerce/ECommerce.API/Authorization): Özel yetkilendirme gereksinimi ve handler'ı (`MinimumAgeRequirement`, `MinimumAgeHandler`).
 
 ## İşlenen konular
 
@@ -152,6 +153,20 @@ Bu depo, ASP.NET Core eğitiminde geliştirilen ECommerce API projesini ve SOLID
 7. **OpenAPI güvenlik şeması:** `BearerSecuritySchemeTransformer` belgeye `Bearer` (HTTP, JWT) şemasını ekler; `AuthorizeOperationTransformer`, `[Authorize]` taşıyan ve `[AllowAnonymous]` taşımayan uç noktalara güvenlik gereksinimi ekler. Scalar arayüzü başlığı `ECommerce API` yapılmış ve `Bearer` şeması varsayılan seçilmiştir; böylece token arayüzden girilebilir.
 8. **Küçük değişiklikler:** `ECommerce.API.http` dosyasındaki ana adres `http://localhost:5001` olarak güncellendi; `ecommerce.db` yeniden commit edildi.
 
+### 8 Aralık 2026
+
+İncelenen commit'ler: `46fa766`–`4d6bf5d`.
+
+1. **Policy tabanlı yetkilendirme:** `AddAuthorization` içinde iki policy tanımlandı. `Admin`, doğrulanmış kullanıcı, `role` claim'i ve `Admin` rolü ister. `PUT /api/products/{id}` artık `[Authorize(Policy = "Admin")]` ile korunur: token yoksa 401, `Customer` token'ı ile 403, `Admin` token'ı ile geçerli istekte 204 döner. `POST /api/products` ise aynı kuralı `[Authorize(Roles = Roles.Admin)]` ile ifade etmeye devam eder.
+2. **Özel gereksinim ve handler (yaş sınırı):** [MinimumAgeRequirement.cs](ECommerce/ECommerce.API/Authorization/MinimumAgeRequirement.cs), `IAuthorizationRequirement` uygulayan kaydı ve `AuthorizationHandler<T>`'den türeyen `MinimumAgeHandler`'ı içerir. Handler, `birthdate` claim'inden yaşı hesaplar; güncel tarihi `TimeProvider` üzerinden alır. `POST /api/orders`, `MinimumAge18` policy'si ile korunur.
+   - **Bilinen hata:** `Program.cs`, handler'ı `AddSingleton<MinimumAgeHandler>()` ile yalnızca somut tipiyle kaydeder. ASP.NET Core handler'ları `IAuthorizationHandler` üzerinden bulduğu için handler hiç çalışmaz ve doğrulanmış **her** kullanıcı (yetişkinler dahil) 403 alır. Doğru kayıt: `builder.Services.AddSingleton<IAuthorizationHandler, MinimumAgeHandler>();` (`using Microsoft.AspNetCore.Authorization;` gerekir).
+3. **Bulunamayan ürün için 404:** `GET /api/products/{id}`, ürün yoksa `NotFound` ile 404 ve düz metin bir mesaj döndürür. Bu, 24 ve 30 Kasım'daki "özel 404 üretmez" notlarını geçersiz kılar.
+4. **Hata middleware'inin düzenlenmesi:** `ExceptionHandlingMiddleware` tek bir `catch` bloğunda hatayı exception nesnesiyle (stack trace dahil) günlüğe yazar ve yanıtı `WriteProblemAsync` içindeki `switch` ile üretir. `ValidationException` için `Doğrulama Hatası!!!` başlıklı 400, diğer hatalar için 500 döner; ikisi de ProblemDetails biçimindedir. Eski `{"error": ...}` gövdesi artık kullanılmaz; bu, 23 Kasım'daki yanıt gövdesi notunu geçersiz kılar. Doğrulama hataları önce hata (`ERR`), ardından uyarı (`WRN`) düzeyinde olmak üzere iki kez günlüğe düşer. `UnauthorizedAccessException` ayrıca eşlenmediği için hatalı login isteği 401 yerine 500 döndürür.
+5. **Serilog ile günlükleme:** API'ye `Serilog.AspNetCore` eklendi. Açılış sırasındaki günlükler için `CreateBootstrapLogger`, uygulama için `UseSerilog` kullanılır; ayarlar yapılandırmadan okunur ve `Enrich.FromLogContext` eklenir. `appsettings.json` içindeki `Logging` bölümünün yerini `Serilog` bölümü aldı: varsayılan düzey `Information`, `Microsoft` ve `System` için `Warning`.
+6. **Günlük hedefleri (sink):** Konsola `[HH:mm:ss] INF mesaj` biçiminde; dosyaya ise `logs/ecommerce-.log` yoluna (çalışma klasörüne göre) compact JSON olarak yazılır. Dosyalar günlük döner ve en fazla 7 dosya saklanır. `logs/` klasörü `.gitignore` kapsamındadır. `appsettings.Development.json` ve `appsettings.Production.json` içinde kalan `Logging` bölümleri Serilog düzeylerini etkilemez.
+7. **Port değişikliği:** `http` profili 5001 yerine **5011** portunu kullanır. `https` profili hâlâ 7242 ve 5001'i dinler. [devcontainer.json](.devcontainer/devcontainer.json) 5011'i `forwardPorts` listesinde içermez; gerekirse portu elle yönlendirin.
+8. **SQLite dosyası:** `ecommerce.db` bu commit'lerde de güncellenmiştir.
+
 ## Çalıştırma
 
 Gereksinim: **.NET 10 SDK**.
@@ -165,7 +180,7 @@ dotnet run --project .\ECommerce\ECommerce.API\ECommerce.API.csproj --launch-pro
 Uygulama çalışırken başka bir terminalde:
 
 ```powershell
-curl.exe http://localhost:5001/ping
+curl.exe http://localhost:5011/ping
 ```
 
 Beklenen yanıt:
@@ -174,29 +189,28 @@ Beklenen yanıt:
 {"durum":"Her şey yolunda"}
 ```
 
-İstek ve süre günlükleri uygulamanın çalıştığı terminalde görülebilir. HTTP ve HTTPS adresleri [launchSettings.json](ECommerce/ECommerce.API/Properties/launchSettings.json) dosyasında tanımlıdır. [ECommerce.API.http](ECommerce/ECommerce.API/ECommerce.API.http) dosyası başlangıç şablonundan kalan farklı bir adres ve uç nokta içerir; güncel örnek için yukarıdaki `/ping` isteğini kullanın.
+İstek ve süre günlükleri uygulamanın çalıştığı terminalde görülebilir. HTTP ve HTTPS adresleri [launchSettings.json](ECommerce/ECommerce.API/Properties/launchSettings.json) dosyasında tanımlıdır. [ECommerce.API.http](ECommerce/ECommerce.API/ECommerce.API.http) dosyası 5001 adresini (yalnızca `https` profili dinler) ve başlangıç şablonundan kalan, artık var olmayan `/weatherforecast` uç noktasını içerir; güncel örnek için yukarıdaki `/ping` isteğini kullanın.
 
 ### Controller ve hata işleme örnekleri
 
 `http` profili çalışırken:
 
 ```powershell
-curl.exe http://localhost:5001/api/products
-curl.exe http://localhost:5001/api/products/1
-curl.exe http://localhost:5001/api/products/info
-curl.exe -i http://localhost:5001/error
+curl.exe http://localhost:5011/api/products
+curl.exe http://localhost:5011/api/products/1
+curl.exe http://localhost:5011/api/products/info
+curl.exe -i http://localhost:5011/error
 ```
 
 İlk istek (Development'ta seed edilen) üç ürünün listesini döndürür (1 Aralık'tan itibaren kategori bilgisi yüklenmez); ikinci istek `id=1` ürününü getirir. Yeni uç noktalar:
 
 ```powershell
-curl.exe http://localhost:5001/api/products/summary
-curl.exe http://localhost:5001/api/products/get-by-category/1
-curl.exe http://localhost:5001/api/categories
-curl.exe -X POST http://localhost:5001/api/products -H "Content-Type: application/json" -d '{"name":"Kulaklik","sku":"KLK-1","price":500,"stock":10,"categoryId":1}'
+curl.exe http://localhost:5011/api/products/summary
+curl.exe http://localhost:5011/api/products/get-by-category/1
+curl.exe http://localhost:5011/api/categories
 ```
 
-`POST` isteği geçerliyse 201, doğrulama başarısızsa (ör. var olmayan kategori ya da geçersiz SKU) 400 ve hata listesi döndürür. `get-by-category/{id}` yanıtı `ProductWithCategoryResponse` biçimindedir (`id`, `name`, `sku`, `price`, `stock`, `categoryName`).
+`get-by-category/{id}` yanıtı `ProductWithCategoryResponse` biçimindedir (`id`, `name`, `sku`, `price`, `stock`, `categoryName`).
 
 `summary` yanıtı örneği:
 
@@ -212,7 +226,7 @@ Veritabanı, uygulama Development ortamında ilk kez çalıştığında migratio
 {"currency":"TRY","maxOrderItems":20,"storeName":"ECommerce [Development]"}
 ```
 
-`/error` bilerek `NotImplementedException` fırlatır; hata middleware'i HTTP 500 ve yukarıdaki genel hata mesajını döndürür. Terminalde hata günlüğünü ve başarılı isteklerdeki süre günlüklerini karşılaştırın.
+`/error` bilerek `NotImplementedException` fırlatır; hata middleware'i HTTP 500 ve ProblemDetails gövdesi döndürür. Terminalde hata günlüğünü ve başarılı isteklerdeki süre günlüklerini karşılaştırın.
 
 Ortamın etkisini görmek için uygulamayı durdurup Production profiliyle yeniden başlatın:
 
@@ -221,6 +235,25 @@ dotnet run --project .\ECommerce\ECommerce.API\ECommerce.API.csproj --launch-pro
 ```
 
 Başka bir terminalde `curl.exe http://localhost:5002/api/products/info` çalıştırın. Varsayılan ayarlarda `storeName` değeri `ECommerce [Production]` olur. Bu demo uç noktası yapılandırmayı istemciye açar; gerçek uygulamalarda hassas yapılandırma değerleri yanıtlarda paylaşılmamalıdır.
+
+### Yetkilendirme örnekleri
+
+Örnek kullanıcılar (şifre: `Pass!123`): `admin@shop.local` (Admin), `cansu@shop.local` (Customer), `emre@shop.local` (Customer, 18 yaş altı).
+
+Aşağıdaki komutlar PowerShell 7.3 ve sonrası içindir. Önce token alın:
+
+```powershell
+$token = (Invoke-RestMethod -Method Post http://localhost:5011/api/auth/login -ContentType 'application/json' -Body '{"email":"admin@shop.local","password":"Pass!123"}').token
+```
+
+Ardından korumalı uç noktaları çağırın:
+
+```powershell
+curl.exe -i -X POST http://localhost:5011/api/products -H "Authorization: Bearer $token" -H "Content-Type: application/json" -d '{"name":"Kulaklik","sku":"KLK-1","price":500,"stock":10,"categoryId":1}'
+curl.exe -i -X POST http://localhost:5011/api/orders -H "Authorization: Bearer $token"
+```
+
+Ürün isteği geçerliyse 201, doğrulama başarısızsa (ör. var olmayan kategori ya da geçersiz SKU) 400 döner. Sipariş isteği, 8 Aralık bölümündeki bilinen hata nedeniyle şu an 403 döndürür.
 
 ### SOLID demosu
 
