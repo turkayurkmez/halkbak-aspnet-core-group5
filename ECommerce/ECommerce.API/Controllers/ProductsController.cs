@@ -78,7 +78,9 @@ namespace ECommerce.API.Controllers
         }
 
 
+        [Authorize(Policy ="Admin")]
         [HttpPut("{id:int}")]
+
         public async Task<IActionResult> Update(int id, UpdateProductRequest request)
         {
             if (id != request.Id)

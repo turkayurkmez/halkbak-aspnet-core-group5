@@ -1,24 +1,14 @@
-using System.Diagnostics;
 using System.Text;
 using System.Text.Json.Serialization;
-using ECommerce.API;
+using ECommerce.API.Authorization;
 using ECommerce.API.Middlewares;
 using ECommerce.API.OpenApi;
 using ECommerce.API.Options;
-using ECommerce.Application.Contracts;
 using ECommerce.Application.Extensions;
-using ECommerce.Application.Features.Products.Commands;
-using ECommerce.Application.Mapping;
-using ECommerce.Application.Notifications;
 using ECommerce.Application.Services;
-using ECommerce.Application.Validators;
 using ECommerce.Infrastructure.Data;
 using ECommerce.Infrastructure.Extensions;
-using ECommerce.Infrastructure.Repositories;
-using FluentValidation;
-using Mapster;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
-using Microsoft.EntityFrameworkCore;
 using Microsoft.IdentityModel.Tokens;
 using Scalar.AspNetCore;
 
@@ -52,7 +42,20 @@ builder.Services.AddAuthentication(JwtBearerDefaults.AuthenticationScheme)
                     };
                 });
 
-builder.Services.AddAuthorization();
+builder.Services.AddAuthorization(option =>
+{
+   option.AddPolicy("Admin", policy=>policy.RequireAuthenticatedUser()
+                                           .RequireClaim("role")
+                                           .RequireRole("Admin")                                        
+                                           );
+
+   option.AddPolicy("MinimumAge18", policy=>policy.AddRequirements(new MinimumAgeRequirement(18)));
+                                           
+          
+});
+
+builder.Services.AddSingleton(TimeProvider.System);
+builder.Services.AddSingleton<MinimumAgeHandler>();
 
 
 //appSettings.json içindeki Shop bölümünün değerlerini oku!!!
