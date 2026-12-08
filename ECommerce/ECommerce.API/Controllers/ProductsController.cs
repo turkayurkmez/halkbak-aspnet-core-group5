@@ -44,8 +44,13 @@ namespace ECommerce.API.Controllers
         [HttpGet("{id}")]
         public async Task<IActionResult> GetProduct(int id)
         {
-
-            return Ok(await productService.GetProductAsync(id));
+            var product = await productService.GetProductAsync(id);
+            if (product is null)
+            {
+                return NotFound($"Ürün bulunamadı: id'si: {id} ");
+            }
+ 
+            return Ok(product);
         }
 
 
