@@ -167,6 +167,14 @@ Bu depo, ASP.NET Core eğitiminde geliştirilen ECommerce API projesini ve SOLID
 7. **Port değişikliği:** `http` profili 5001 yerine **5011** portunu kullanır. `https` profili hâlâ 7242 ve 5001'i dinler. [devcontainer.json](.devcontainer/devcontainer.json) 5011'i `forwardPorts` listesinde içermez; gerekirse portu elle yönlendirin.
 8. **SQLite dosyası:** `ecommerce.db` bu commit'lerde de güncellenmiştir.
 
+### 9 Aralık 2026
+
+İncelenen commit: `98cad0f` (bugün atılan tek commit).
+
+1. **Yaş sınırı handler kaydı düzeltildi:** `Program.cs` içinde `MinimumAgeHandler`, `AddSingleton<MinimumAgeHandler>()` yerine `AddSingleton<IAuthorizationHandler, MinimumAgeHandler>()` ile kaydedilir (`Microsoft.AspNetCore.Authorization` using'i eklendi). Yetkilendirme sistemi handler'ları `IAuthorizationHandler` kayıtları üzerinden bulur; yalnızca somut tipiyle kaydedilen handler hiç çağrılmaz ve `MinimumAge18` gereksinimi hiçbir zaman karşılanmazdı. Bu, 8 Aralık'ta "bilinen hata" olarak not edilen durumun çözümüdür.
+2. **Sonuç:** `POST /api/orders` anonim istekte 401, 18 yaş ve üzeri kullanıcıda (Admin, Cansu) 200, 18 yaşından küçük kullanıcıda (Emre) 403 döner.
+3. **Ders çıkarımı:** Özel `AuthorizationHandler<T>` yazıldığında DI kaydı mutlaka `IAuthorizationHandler` arayüzü üzerinden yapılmalıdır; yanlış kayıt derleme veya başlangıç hatası vermez; handler sessizce hiç çalışmaz ve gereksinim karşılanmadığı için herkes 403 alır.
+
 ## Çalıştırma
 
 Gereksinim: **.NET 10 SDK**.
