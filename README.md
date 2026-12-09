@@ -169,11 +169,16 @@ Bu depo, ASP.NET Core eğitiminde geliştirilen ECommerce API projesini ve SOLID
 
 ### 9 Aralık 2026
 
-İncelenen commit: `98cad0f` (bugün atılan tek commit).
+İncelenen commit'ler: `98cad0f`–`478034f` (`80b5da0` yalnızca README güncellemesidir; `Agent host session ...` başlıklı commit'ler araç tarafından alınan ara kayıtlardır, içerik değişikliği taşımaz).
 
 1. **Yaş sınırı handler kaydı düzeltildi:** `Program.cs` içinde `MinimumAgeHandler`, `AddSingleton<MinimumAgeHandler>()` yerine `AddSingleton<IAuthorizationHandler, MinimumAgeHandler>()` ile kaydedilir (`Microsoft.AspNetCore.Authorization` using'i eklendi). Yetkilendirme sistemi handler'ları `IAuthorizationHandler` kayıtları üzerinden bulur; yalnızca somut tipiyle kaydedilen handler hiç çağrılmaz ve `MinimumAge18` gereksinimi hiçbir zaman karşılanmazdı. Bu, 8 Aralık'ta "bilinen hata" olarak not edilen durumun çözümüdür.
 2. **Sonuç:** `POST /api/orders` anonim istekte 401, 18 yaş ve üzeri kullanıcıda (Admin, Cansu) 200, 18 yaşından küçük kullanıcıda (Emre) 403 döner.
 3. **Ders çıkarımı:** Özel `AuthorizationHandler<T>` yazıldığında DI kaydı mutlaka `IAuthorizationHandler` arayüzü üzerinden yapılmalıdır; yanlış kayıt derleme veya başlangıç hatası vermez; handler sessizce hiç çalışmaz ve gereksinim karşılanmadığı için herkes 403 alır.
+4. **Toplu alım indirimi:** `Order.CalculateTotal()` (Domain), kalemlerin `Quantit × UnitPrice` toplamını hesaplar; siparişteki toplam adet 10 veya daha fazlaysa tutara %10 indirim (`× 0,9`) uygular. Eşik toplam adet üzerinden değerlendirilir, tek bir kalemin adedi üzerinden değil. Metot şimdilik yalnızca testlerde çağrılır; `POST /api/orders` ucu henüz kullanmaz. `OrderItem` içindeki adet özelliğinin adı `Quantit` olarak yazılmıştır (yazım hatası olabilir; testler de bu adı kullanır).
+5. **Birim test projesi:** `ECommerce.UnitTests` (net10.0) çözüme (`ECommerce.slnx`) eklendi. xUnit 2.9.3, FluentAssertions 8.11.0, Moq 4.21.0, `Microsoft.NET.Test.Sdk` ve `coverlet.collector` kullanır; Domain, Application ve Infrastructure projelerine başvurur. Testler Arrange-Act-Assert düzeniyle yazılır ve test adları Türkçedir.
+6. **`OrderTests`:** `CalculateTotal` için üç test: tek kalemde toplam (5 × 10 = 50), adet × fiyat çarpımı (7 × 100 = 700) ve 10 adette %10 indirim (10 × 100 → 900).
+7. **`CreateProductCommandHandlerTests`:** `CreateProductCommandHandler` gerçek veritabanı olmadan test edilir; `IUnitOfWork` ve `IProductRepository` Moq ile taklit edilir. Test, geçerli istekte `ProductResponse` döndüğünü, `AddAsync`'in istekteki ad, SKU, fiyat, stok ve kategoriyle bir kez çağrıldığını ve `SaveChangesAsync`'in bir kez çağrıldığını doğrular. Testte tanımlanan `product` değişkeni kullanılmıyor.
+8. **Not:** Bu testler README güncellenirken çalıştırılmadı; geliştirme ortamı kuralı gereği testler devContainer içinde koşturulmalıdır.
 
 ## Çalıştırma
 
